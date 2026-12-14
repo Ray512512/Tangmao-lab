@@ -1,0 +1,35 @@
+.green-door{border-radius:50%;min-width:44px;min-height:41px}
+.green-door.beckon{background:#7efed60e;box-shadow:0 0 0 3px #fffbd0,0 0 17px 6px #fff379}
+.green-door span{font-size:clamp(15px,2.14vmin,22px);bottom:116%;white-space:nowrap}
+.green-door span>.icon{height:1.52em;width:1.52em}
+.seek-elf{gap:5px;font-size:clamp(16px,2.3vmin,21px);padding:3px 16px 4px 7px;white-space:nowrap;border-radius:32px;color:#145c40;
+  background:linear-gradient(#e7ffbf,#a8eb8c);border:2px solid #fff;box-shadow:0 3px #6ab966}
+#action .seek-elf .icon{width:1.95em;height:1.95em}
+.roaming-elf,.gather-tree{position:absolute;translate:-50% -50%;min-width:44px;min-height:48px;border-radius:40%}
+.roaming-elf{z-index:1}
+.roaming-elf span,.elf-friend span,.gather-tree span{
+  position:absolute;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;
+  border-radius:32px;font-size:clamp(14px,2vmin,19px);padding:.11em .61em .17em;pointer-events:auto;
+  color:#175139;border:2px solid white;background:linear-gradient(#edffbd,#a1ef8e);box-shadow:0 3px #438857,0 5px 10px #5b623755}
+.roaming-elf span,.elf-friend span{bottom:102%}
+.gather-tree span{top:100%;font-size:clamp(14px,1.95vmin,18px);background:#fff5cd;color:#6c391c;box-shadow:0 3px #b96834}
+.gather-tree span .icon{width:1.54em;height:1.54em}
+.gather-tree[hidden],.roaming-elf[hidden]{display:none}
+.stair-lock{border-radius:50%}
+#game[data-mode=home] #toast{top:auto;bottom:13%}
+.panel.pool-invite{background:linear-gradient(#fffdf2 38%,#e3fcf8)}
+.pool-invite .invite-art{display:flex;gap:6px;align-items:center;justify-content:center;padding:13px 0 23px}
+.invite-art .icon{height:clamp(72px,13vmin,128px);width:auto;filter:drop-shadow(0 5px 0 #64c4db)}
+.invite-art .icon:first-child{transform:scaleX(-1) rotate(-8deg)}
+.invite-art .icon:nth-child(2){height:clamp(35px,6vmin,52px);filter:none}
+.invite-art .icon:last-child{transform:rotate(-8deg)}
+.pool-invite .gold{min-width:132px}
+@media(max-width:540px){
+  #action .atlas-top{gap:5px;padding:4px 7px}
+  #action .atlas-top>.icon{display:none}
+  .seek-elf{font-size:15px;padding:2px 9px 3px 4px}
+  .pool-invite .gold{min-width:101px}
+  .pool-invite .row{gap:9px}
+  .roaming-elf span,.elf-friend span{font-size:12px}
+}
+@media(max-height:500px){.pool-invite .invite-art{padding:1px 0 6px}}

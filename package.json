@@ -1,0 +1,21 @@
+{
+  "name": "paw-island",
+  "version": "0.9.0",
+  "description": "爪爪岛，和宠物一起探险、练算术的 3D 网页游戏",
+  "scripts": {
+    "test": "node --test",
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build --base=./",
+    "build:site": "vite build --mode server",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^7.3.8"
+  },
+  "private": true
+}

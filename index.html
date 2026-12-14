@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#64dacc">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>爪爪岛</title>
+  <meta name="application-name" content="爪爪岛">
+  <meta name="apple-mobile-web-app-title" content="爪爪岛">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/png" sizes="48x48" href="./paw-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./paw-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="manifest" href="./site.webmanifest">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <main id="game">
+    <canvas id="scene" aria-label="爪爪岛，点地面走一走，点建筑和伙伴互动"></canvas>
+    <div id="landmarks"></div>
+    <div id="hud"></div>
+    <div id="action"></div>
+    <div id="dialog"></div>
+    <div id="toybox"></div>
+    <dialog id="askFirst"></dialog>
+    <div id="sparkles" aria-hidden="true"></div>
+    <div id="toast" role="status"></div>
+    <div id="welcome"></div>
+    <div id="splash"><img src="./paw.svg" alt=""><b>爪爪岛</b><span>小岛准备中…</span></div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

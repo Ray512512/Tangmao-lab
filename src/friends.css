@@ -1,0 +1,94 @@
+/* Two rows put every companion within reach on a tablet. */
+.panel.friend-book{width:min(712px,97vw)}
+.friend-book .adopt-list{margin:1px 0 0;gap:16px}
+.friend-book .row{margin-top:16px}
+.friend-card{
+  --sky:#ffdf9f;--tint:#fff4d1;--edge:#ebbb68;
+  flex-direction:column;gap:6px;min-width:0;position:relative;overflow:hidden;
+  border:3px solid #fffdf7;border-radius:25px;background:#fffef6;
+  box-shadow:0 4px var(--edge),0 6px 10px #8e542b1c,inset 0 0 0 2px var(--tint);
+  padding-bottom:9px
+}
+.friend-cat{--sky:#ffc696;--tint:#ffe8ce;--edge:#f0ae75}
+.friend-bunny{--sky:#ffbfd2;--tint:#ffe8ec;--edge:#e9a9b8}
+.friend-fox{--sky:#ffb99d;--tint:#ffe1bf;--edge:#ed9d71}
+.friend-parrot{--sky:#9ce9d2;--tint:#e2f8d6;--edge:#77cbac}
+.friend-penguin{--sky:#a4d6ff;--tint:#e2f8ff;--edge:#84bddd}
+.friend-card.selected{border-color:#44bd91;box-shadow:0 4px #219d75,0 7px 10px #5e9d612b;background:#f3ffec}
+.friend-art{
+  display:grid;place-items:center;width:100%;height:clamp(92px,14.3vmin,128px);
+  background:radial-gradient(circle at 16% 29%,#fff8 0 2%,transparent 2.5%),
+    radial-gradient(circle at 86% 68%,#fff8 0 3%,transparent 3.5%),
+    radial-gradient(circle at 11% 65%,#fff6 0 4%,transparent 4.5%),
+    radial-gradient(ellipse 64% 85% at 50% 98%,#fff9,transparent),
+    linear-gradient(var(--sky),var(--tint));
+  border-radius:19px 19px 43% 43% / 19px 19px 13px 13px
+}
+.friend-art>.icon{
+  width:auto;height:89%;max-width:82%;max-height:110px;aspect-ratio:1;
+  filter:drop-shadow(0 3px 0 #90401a26);transform:rotate(-4deg)
+}
+.friend-card:nth-child(even) .friend-art>.icon{transform:rotate(4deg)}
+.friend-card:is(:focus-visible,:hover) .friend-art>.icon{animation:friend-nod .48s ease-in-out}
+@keyframes friend-nod{45%{transform:rotate(8deg) translateY(-5%) scale(1.06)}}
+.friend-art .badge{background:transparent}
+.friend-art .badge>.i-lock{padding:4px;border-radius:50%;background:#fffcddcb}
+.friend-name,.friend-cost{display:flex;justify-content:center;align-items:center;gap:8px;letter-spacing:0}
+.friend-name{width:100%;padding:0 5px;color:#62391d}
+.friend-name strong{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:21px}
+.friend-name small{flex:none;font-size:15px;color:#865336}
+.friend-cost{border-radius:99px;padding:2px 13px 3px;min-height:31px;color:#733e1c;background:#ffefc3;font-size:17px}
+.friend-cost .icon{width:1.44em;height:1.44em}
+.selected .friend-cost{background:#ccf4b9;color:#186d4a}
+.welcome-pet .meet-room{position:relative}
+.meet-room .meet{height:clamp(208px,36vmin,290px);background:#ffdfad}
+.meet-room .favorite{
+  display:flex;position:absolute;align-items:center;top:10px;right:10px;
+  background:#fffdf1ed;border-radius:99px;padding:5px 11px;gap:3px;pointer-events:none;
+  box-shadow:0 3px 3px #925c2d33;font-size:16px
+}
+.favorite .i-heart{width:1.1em;height:1.1em}
+.meet-room .greet{position:absolute;right:11px;bottom:12px}
+.welcome-pet .greeting{margin:14px 0 0}
+.welcome-pet .row{margin-top:12px}
+@media(max-width:680px){
+  .friend-book .adopt-list{gap:10px 7px}
+  .friend-card{border-radius:18px;border-width:2px;gap:3px;padding-bottom:6px}
+  .friend-art{height:clamp(76px,20vw,99px)}
+  .friend-art>.icon{max-width:74%}
+  .friend-name{flex-direction:column;gap:0}
+  .friend-name strong{font-size:17px}
+  .friend-name small{font-size:13px}
+  .friend-cost{font-size:15px;padding:2px 8px;min-height:25px}
+  .adopt-list .friend-art .badge{top:2px;right:2px;min-width:21px;height:22px}
+  .friend-art .badge>.i-lock{width:22px;height:22px}
+  .adopt-list .friend-art .rank-tag{font-size:12px}
+  .friend-art .rank-tag>.icon{width:1em;height:1em}
+  .meet-room .favorite{font-size:13px;padding:4px 6px;top:6px;right:6px}
+}
+@media(max-width:425px){
+  .friend-book header h2 .icon,.welcome-pet header h2 .icon{display:none}
+  .friend-book header,.welcome-pet header{gap:5px}
+  .friend-book .tools,.welcome-pet .tools{gap:4px}
+  .friend-book h2,.welcome-pet h2{font-size:18px}
+}
+@media(max-height:640px){
+  .friend-art{height:clamp(55px,12.9dvh,80px)}
+  .friend-cost{min-height:25px;font-size:15px}
+  .friend-name strong{font-size:17px}
+  .friend-card{gap:3px;padding-bottom:5px}
+  .friend-book .adopt-list{gap:10px}
+  .friend-book .row{margin-top:12px}
+  .welcome-pet .meet{height:clamp(136px,41dvh,211px)}
+  .welcome-pet .greeting{font-size:21px;margin-top:7px}
+}
+@media(max-height:480px) and (min-width:600px){
+  .friend-card{display:grid;grid-template-columns:40% 1fr;grid-template-rows:1fr 1fr;gap:1px;padding:0}
+  .friend-art{grid-row:span 2;border-radius:0;min-height:100%}
+  .adopt-list .friend-art .badge{display:none}
+  .friend-cost{place-self:center;padding:1px 6px}
+  .friend-name{gap:3px;align-self:center}
+  .friend-name small{font-size:12px}
+  .friend-name strong{font-size:15px}
+  .friend-book .row .big{min-height:36px;font-size:15px;padding:4px 12px}
+}

@@ -1,0 +1,650 @@
+import {normalizeProfile} from './profile.js'
+import {nextQuestion} from './math.js'
+import {mushroomLevels} from './mushroom.js'
+import {validBoard,validLegacyBoard,linkLevels,isCleared,findPair} from './link.js'
+
+// Keep the release slot stable across updates. Trial saves stay in their original slot.
+export const key='paw-island.community.v1'
+export const homeLimit=5
+export const animals={
+  dog:{species:'黑色小狗',name:'豆豆',price:0,fav:'corn',voice:'bark',heartY:1.76},
+  cat:{species:'小橘猫',name:'橘子',price:45,fav:'fish',voice:'meow',heartY:2},
+  bunny:{species:'小白兔',name:'糯米',price:75,fav:'carrot',voice:'jump',heartY:2.38},
+  fox:{species:'小狐狸',name:'枫糖',price:110,fav:'berry',voice:'fox',heartY:2},
+  parrot:{species:'小鹦鹉',name:'啾啾',price:60,fav:'apple',voice:'parrot',heartY:1.92},
+  penguin:{species:'小企鹅',name:'团团',price:90,fav:'fish',voice:'penguin',heartY:1.82}
+}
+// One draw per completed pit. Integer weights keep even the rarest catch exact.
+const shoreWeights={clam:600,crab:80,moonShell:80,razor:40,kingRazor:5,octopus:1}
+export const ingredients=Object.keys(shoreWeights)
+export const treasureValues={silver:30,gold:60,amethyst:80,emerald:100,ruby:120,catseye:160,diamond:200}
+const treasureWeights={silver:25,gold:20,amethyst:18,emerald:15,ruby:12,catseye:7,diamond:3}
+export const names={
+  silver:'白银',gold:'黄金',amethyst:'紫水晶',emerald:'绿宝石',ruby:'红宝石',catseye:'猫眼石',diamond:'钻石',
+  salad:'果蔬沙拉',soup:'蛤蜊玉米汤',rice:'螃蟹饭团',cake:'月亮小饼',noodles:'蛏子面',royal:'蛏王盛宴',bento:'章鱼便当',
+  clam:'蛤蜊',crab:'小螃蟹',moonShell:'月亮贝',razor:'蛏子',kingRazor:'蛏王',octopus:'小章鱼',
+  carrot:'胡萝卜',berry:'草莓',corn:'玉米',fish:'小鱼',apple:'苹果',cookie:'饼干',yarn:'毛线',leaf:'叶子',wood:'木头',shell:'贝壳',
+  ball:'皮球',duck:'小黄鸭',frisbee:'飞盘',scarf:'红领巾',bow:'蝴蝶结',bee:'蜜蜂装',flower:'小花冠',cape:'星星斗篷',none:'不穿'}
+export const crops=['carrot','berry','corn']
+export const snacks=[...crops,'fish','apple','cookie']
+export const cans=Object.keys(animals).map(id=>id+'Can')
+for(const [index,label] of ['小狗','小猫','兔兔','狐狸','鹦鹉','企鹅'].entries())names[cans[index]]=label+'罐头'
+export const recipes={
+  salad:{berry:1,carrot:1},soup:{clam:1,corn:1},rice:{crab:1,carrot:1},
+  cake:{moonShell:1,berry:1},noodles:{razor:1,corn:1},royal:{kingRazor:1,carrot:1,corn:1},bento:{octopus:1,berry:1,corn:1}
+}
+export const meals=Object.keys(recipes)
+export const cookSeconds={salad:10,soup:20,rice:25,cake:30,noodles:30,royal:50,bento:45}
+export const food=[...snacks,...meals,...cans]
+export const foodFullness={
+  carrot:15,berry:15,corn:15,fish:25,apple:20,cookie:20,
+  salad:35,soup:40,rice:45,cake:45,noodles:55,royal:70,bento:75,
+  ...Object.fromEntries(cans.map(id=>[id,60]))
+}
+export function hungry(p){return p.fullness<40}
+export const toys=['ball','duck','frisbee']
+export const toyXp={ball:5,duck:7,frisbee:10}
+export const toyMood={ball:30,duck:35,frisbee:40}
+export const foodMood=5
+// Save a deadline per pet. A partial point survives closing the game and
+// refills extend the exact remaining time, never the rounded display value.
+const fullMoodTime=7*24*60*60*1000, moodStep=fullMoodTime/100
+export function moodValue(p,now=Date.now()){
+  return Math.ceil(Math.max(0,Math.min(100,(p.moodUntil-now)/moodStep)))
+}
+function restoreMood(p,n,now){
+  const before=moodValue(p,now)
+  p.moodUntil=Math.min(now+fullMoodTime,Math.max(now,p.moodUntil)+n*moodStep)
+  return moodValue(p,now)-before
+}
+export function canGoOut(p,now=Date.now()){return p.fullness>=10&&moodValue(p,now)>0}
+export const gear=['scarf','bow','bee','flower','cape']
+export const resources=['leaf','wood','shell','yarn']
+export const cost={
+  dogCan:10,catCan:10,bunnyCan:10,foxCan:12,parrotCan:12,penguinCan:12,
+  ball:260,duck:280,frisbee:300,scarf:950,flower:975,bow:1000,cape:1025,bee:1050
+}
+export const levels={plus:'10 以内加法','10':'10 以内加减','20':'20 以内加减','50':'50 以内加减','100':'100 以内加减'}
+export const rewardLimits=[5,10,15]
+export const poolHintPrice=50
+export const invitationCost=10
+export const mushroomLimit=2
+export const shipPrice=100000
+export function buyShip(s){
+  if(s.ownsShip||s.coins<shipPrice)return false
+  s.coins-=shipPrice
+  s.ownsShip=true
+  return true
+}
+const defaultLimit=10, dailyCoins=50, gamePrize=10, prayerPrize=20, bonusEvery=5
+const hour=60*60*1000, growthTime=2*hour, cropLimit=5
+const fishingLimit=5
+const harvestLimits={apple:3,wood:3}
+export const xpLimit=100
+// Cumulative experience for levels 1–30. The steps grow as the island opens.
+export const xpThresholds=[
+  0,10,25,45,70,100,140,185,240,300,
+  365,435,510,590,675,765,860,965,1080,1200,
+  1330,1470,1620,1780,1950,2130,2325,2535,2760,3000
+]
+const maxXp=xpThresholds.at(-1)
+export function playerRank({xp}){
+  const index=xpThresholds.findIndex(n=>n>xp)
+  const level=index<0?xpThresholds.length:index
+  const base=xpThresholds[level-1],next=xpThresholds[level]??null
+  return {level,xp,base,next,progress:next===null?1:(xp-base)/(next-base),remaining:next===null?0:next-xp}
+}
+export function xpLeft(s){
+  currentDay(s)
+  return Math.min(xpLimit-s.xpDay.count,maxXp-s.xp)
+}
+export function addXp(s,n){
+  if(!Number.isSafeInteger(n)||n<=0)return 0
+  const gained=Math.min(n,xpLeft(s))
+  s.xp+=gained
+  s.xpDay.count+=gained
+  return gained
+}
+export const skillCost=20
+export const skills={
+  dog:{icon:'shell',title:'寻宝',help:'挖完三个沙坑，再找 1 枚贝壳'},
+  cat:{icon:'math',title:'小老师',help:'划掉 1 个错误答案'},
+  bunny:{icon:'water',title:'浇水',help:'一次给所有干地浇水'},
+  fox:{icon:'garden',title:'丰收',help:'这块地多收 1 个'},
+  parrot:{icon:'parrot',title:'加时',help:'采蘑菇多 5 秒，每局 1 次'},
+  penguin:{icon:'penguin',title:'找一对',help:'消消乐多 1 次提示，每关 1 次'}
+}
+export function canSkill(s,id,now=Date.now()){
+  return s.active===id&&Object.hasOwn(skills,id)&&s.friends[id]?.fullness>=skillCost&&moodValue(s.friends[id],now)>0
+}
+export function useSkill(s,id,now=Date.now()){
+  if(!canSkill(s,id,now))return false
+  s.friends[id].fullness-=skillCost
+  return true
+}
+function member(id){return {name:animals[id].name,affection:25,fullness:80,moodUntil:Date.now()+fullMoodTime,outfit:'none',fed:0,played:0}}
+export function newGame(){
+  return {
+    profile:null,version:1,rangeVersion:2,morningAt:0,ownsShip:false,reefStars:0,sound:true,music:true,level:'50',coins:0,
+    xp:0,xpDay:{date:today(),count:0},
+    limit:defaultLimit,daily:newDay(),cropDay:{date:today(),count:0},fishingDay:{date:today(),count:0},
+    mushroomDay:{date:today(),count:0},harvestToday:newHarvest(),blessing:{date:'',surprise:''},
+    pool:{cleared:0,board:null},sand:newSand(),mushroom:newMushroomProgress(),
+    active:'dog',residents:['dog'],friends:{dog:member('dog')},
+    plots:[{kind:'carrot',end:1},{kind:'berry',end:1},null],
+    bag:{corn:1,apple:1,yarn:1},cooking:null,
+    total:0,first:0,harvests:0,rounds:0,today:'',taken:[],recent:[],
+    last:null
+  }
+}
+
+const int=(v,max=9999999)=>Number.isInteger(v)&&v>=0&&v<=max
+function newDay(date=today()){return {date,count:0,login:0,math:0,games:0,freeHint:true}}
+function newHarvest(date=today()){return {date,apple:0,wood:0}}
+function newMushroomProgress(){return {level:1,tickets:0,invitation:false}}
+function validDate(date){
+  if(typeof date!=='string'||!/^\d{4}-\d{1,2}-\d{1,2}$/.test(date))return false
+  const [year,month,day]=date.split('-').map(Number)
+  return dateString(new Date(year,month-1,day))===date
+}
+function validDaily(daily,total){
+  if(!daily||typeof daily!=='object'||Array.isArray(daily)||
+    !int(daily.count,Math.max(...rewardLimits))||daily.count>total||
+    !validDate(daily.date))return false
+  if(!['login','math','games','freeHint'].some(k=>Object.hasOwn(daily,k)))return true // legacy counter
+  if(Object.hasOwn(daily,'freeHint')&&typeof daily.freeHint!=='boolean')return false
+  return (daily.login===0||daily.login===dailyCoins)&&
+    int(daily.games,dailyCoins)&&daily.games%gamePrize===0&&
+    int(daily.math,dailyCoins)&&(daily.count?daily.math>=daily.count:daily.math===0)
+}
+export function validate(state){
+  const has=(dict,k)=>typeof k==='string'&&Object.hasOwn(dict,k)
+  const expression=q=>int(q?.a,100)&&int(q?.b,100)&&['+','-'].includes(q.op)&&int(q.op==='+'?q.a+q.b:q.a-q.b,100)
+  if(!state||state.version!==1||!has(levels,state.level)||!has(animals,state.active)||
+    typeof state.sound!=='boolean'||typeof state.music!=='boolean'||typeof state.today!=='string'||
+    !['coins','total','first','harvests','rounds'].every(k=>int(state[k]))||
+    (Object.hasOwn(state,'limit')&&!rewardLimits.includes(state.limit))||
+    (Object.hasOwn(state,'daily')&&!validDaily(state.daily,state.total))||
+    !Array.isArray(state.plots)||state.plots.length!==3||
+    !state.plots.every(p=>p===null||(crops.includes(p.kind)&&int(p.end,Date.now()+growthTime)))||
+    !state.bag||Array.isArray(state.bag)||typeof state.bag!=='object'||
+    !Object.entries(state.bag).every(([k,v])=>has(names,k)&&int(v))||
+    !state.friends?.dog||!state.friends[state.active]||
+    !Object.entries(state.friends).every(([id,p])=>has(animals,id)&&typeof p?.name==='string'&&
+      /^[\p{L}\p{N}· ]{1,6}$/u.test(p.name)&&int(p.affection)&&int(p.fed)&&int(p.played)&&
+      (!Object.hasOwn(p,'xp')||int(p.xp))&&
+      (!Object.hasOwn(p,'fullness')||int(p.fullness,100))&&
+      (!Object.hasOwn(p,'moodUntil')||int(p.moodUntil,Number.MAX_SAFE_INTEGER))&&
+      (p.outfit==='none'||(gear.includes(p.outfit)&&state.bag[p.outfit])))||
+    !Array.isArray(state.taken)||state.taken.length>2||new Set(state.taken).size!==state.taken.length||
+    !state.taken.every(k=>['leaf','wood','shell'].includes(k))||
+    state.first>state.total||(state.last!==null&&!expression(state.last))||
+    !Array.isArray(state.recent)||state.recent.length>10||state.recent.length>state.total||
+    !state.recent.every(q=>expression(q)&&q.answer===(q.op==='+'?q.a+q.b:q.a-q.b)&&typeof q.ok==='boolean'&&
+      (!Object.hasOwn(q,'miss')||typeof q.miss==='boolean'&&!(q.miss&&q.ok))))throw Error('存档不完整')
+  const firstInHistory=state.recent.filter(q=>q.ok).length
+  if(firstInHistory>state.first||state.recent.length-firstInHistory>state.total-state.first)throw Error('练习记录不完整')
+  if(!Object.hasOwn(state,'morningAt'))state.morningAt=0
+  if(!int(state.morningAt,8e15))throw Error('小岛时间不完整')
+  if(!Object.hasOwn(state,'ownsShip'))state.ownsShip=false
+  if(!Object.hasOwn(state,'reefStars'))state.reefStars=0
+  if(typeof state.ownsShip!=='boolean'||!int(state.reefStars,7))throw Error('海洋探险记录不完整')
+  const owned=Object.keys(state.friends)
+  if(!Object.hasOwn(state,'residents')){
+    state.residents=[state.active,...owned.filter(k=>k!==state.active)].slice(0,homeLimit)
+  }
+  const seats=state.residents
+  if(!Array.isArray(seats)||seats.length!==Math.min(owned.length,homeLimit)||!seats.includes(state.active)||
+    new Set(seats).size!==seats.length||!seats.every(k=>has(state.friends,k)))throw Error('伙伴名单不完整')
+  // Early saves tracked play through affection alone, later ones recorded
+  // each pet's XP. Move that progress once, outside today's earning limit.
+  const pets=Object.values(state.friends)
+  if(!Object.hasOwn(state,'xp')){
+    state.xp=Math.min(maxXp,pets.reduce((sum,p)=>sum+(p.xp??Math.max(0,p.affection-25)),0))
+  }
+  if(!Object.hasOwn(state,'xpDay'))state.xpDay={date:today(),count:0}
+  if(!int(state.xp,maxXp)||!state.xpDay||Array.isArray(state.xpDay)||!validDate(state.xpDay.date)||
+    !int(state.xpDay.count,Math.min(xpLimit,state.xp)))throw Error('小岛主的经验记录不完整')
+  for(const pet of pets){
+    delete pet.xp
+    if(!Object.hasOwn(pet,'fullness'))pet.fullness=80
+    if(!Object.hasOwn(pet,'moodUntil'))pet.moodUntil=Date.now()+fullMoodTime
+  }
+  if(state.rangeVersion!==2){
+    if(state.level==='20')state.level='50'
+    state.rangeVersion=2
+  }
+  if(!Object.hasOwn(state,'daily'))state.daily=newDay()
+  else if(!Object.hasOwn(state.daily,'math')){
+    // Deduct what the old 3/5-coin schedule already paid today, without changing the wallet.
+    const {date,count}=state.daily
+    state.daily={...newDay(date),count,math:Math.min(dailyCoins,count*3+2*Math.floor(count/5))}
+  }else if(!Object.hasOwn(state.daily,'freeHint'))state.daily.freeHint=true
+  // Keep any pre-upgrade growth deadlines as saved. Only newly watered
+  // plants use the two-hour timer.
+  if(!Object.hasOwn(state,'cropDay'))state.cropDay={date:today(),count:0}
+  const cropDay=state.cropDay
+  if(!cropDay||Array.isArray(cropDay)||!validDate(cropDay.date)||
+    !int(cropDay.count,cropLimit)||cropDay.count+state.daily.count>state.total)throw Error('菜园答题记录不完整')
+  if(!Object.hasOwn(state,'fishingDay'))state.fishingDay={date:today(),count:0}
+  const fishing=state.fishingDay
+  // A rewarded catch shares one exercise with the daily quiz. A miss never
+  // overlaps a paid answer, and a garden exercise never counts as fishing.
+  const nonGarden=state.total-cropDay.count
+  if(!fishing||Array.isArray(fishing)||!validDate(fishing.date)||!int(fishing.count,fishingLimit)||
+    fishing.count+(fishing.date===state.daily.date?0:state.daily.count)>nonGarden||
+    state.daily.count+state.recent.filter(q=>q.miss).length>nonGarden)throw Error('钓鱼记录不完整')
+  if(!Object.hasOwn(state,'blessing'))state.blessing={date:'',surprise:''}
+  const blessing=state.blessing
+  if(!blessing||Array.isArray(blessing)||(blessing.date!==''&&!validDate(blessing.date))||
+    (blessing.surprise!==''&&(!blessing.date||!has(treasureValues,blessing.surprise))))throw Error('祈福记录不完整')
+  if(blessing.date!==today())blessing.surprise=''
+  if(!Object.hasOwn(state,'harvestToday'))state.harvestToday=newHarvest()
+  const harvest=state.harvestToday
+  if(!harvest||Array.isArray(harvest)||!validDate(harvest.date)||
+    !Object.entries(harvestLimits).every(([id,max])=>int(harvest[id],max)))throw Error('采集记录不完整')
+  if(!Object.hasOwn(state,'limit'))state.limit=defaultLimit
+  if(!Object.hasOwn(state,'cooking'))state.cooking=null
+  const pot=state.cooking
+  if(pot!==null&&(!pot||Array.isArray(pot)||!has(recipes,pot.id)||!int(pot.start,Date.now())||
+    pot.end!==pot.start+cookSeconds[pot.id]*1000))throw Error('烹饪进度不完整')
+  if(!Object.hasOwn(state,'mushroom'))state.mushroom=newMushroomProgress()
+  const mushroom=state.mushroom
+  if(!mushroom||Array.isArray(mushroom)||!int(mushroom.level,mushroomLevels.length)||mushroom.level<1||
+    !int(mushroom.tickets)||typeof mushroom.invitation!=='boolean')throw Error('采蘑菇进度不完整')
+  if(!Object.hasOwn(state,'mushroomDay'))state.mushroomDay={date:today(),count:0}
+  const grove=state.mushroomDay
+  if(!grove||Array.isArray(grove)||!validDate(grove.date)||!int(grove.count,mushroomLimit))
+    throw Error('采蘑菇次数不完整')
+  if(!Object.hasOwn(state,'pool'))state.pool={cleared:0,board:null}
+  if(!Object.hasOwn(state,'sand'))state.sand=newSand()
+  const {pool,sand}=state
+  if(!pool||!int(pool.cleared,linkLevels.length))throw Error('泳池进度不完整')
+  if(pool.board!==null){
+    const board=pool.board
+    if(board?.level!==pool.cleared+1||board.settled||
+      Object.hasOwn(board,'penguinUsed')&&typeof board.penguinUsed!=='boolean')throw Error('泳池进度不完整')
+    // Prior stages are still complete. Only an obsolete layout needs a fresh deal.
+    if(!validBoard(board)){
+      if(!validLegacyBoard(board))throw Error('泳池进度不完整')
+      pool.board=null
+    }
+  }
+  if(!sand||!int(sand.rounds)||!Array.isArray(sand.open)||sand.open.length>=clamGoal||
+    !sand.open.every(n=>int(n,holes-1))||new Set(sand.open).size!==sand.open.length||
+    !int(sand.target,holes-1)||sand.open.includes(sand.target))throw Error('小游戏进度不完整')
+  if(Object.hasOwn(sand,'loose')){
+    // The old two-tap game had no ingredient bag. Credit only this unfinished
+    // round's visible clams, once, and preserve a first scoop of loose sand.
+    if((sand.loose!==-1&&sand.loose!==sand.target)||
+      ['finds','taps','needed'].some(k=>Object.hasOwn(sand,k)))throw Error('沙滩进度不完整')
+    sand.finds=sand.open.map(()=>'clam')
+    sand.taps=Number(sand.loose===sand.target)
+    sand.needed=pitDepth(Math.random)
+    delete sand.loose
+    if(sand.finds.length)give(state,'clam',sand.finds.length)
+  }
+  if(!Array.isArray(sand.finds)||sand.open.length!==sand.finds.length||
+    !sand.finds.every(k=>k===null||ingredients.includes(k))||
+    !int(sand.needed,8)||sand.needed<5||!int(sand.taps,sand.needed-1))throw Error('沙滩进度不完整')
+  // Imported progress never controls family settings or the local clock.
+  state.profile=normalizeProfile(state.profile)
+  const fields=newGame()
+  for(const k of Object.keys(state))if(!Object.hasOwn(fields,k))delete state[k]
+  return state
+}
+
+export function mushroomLeft(s){
+  currentDay(s)
+  return mushroomLimit-s.mushroomDay.count
+}
+// A win can carry the player directly to the next level once. Leaving the
+// result screen keeps the level but starts a new round on the next visit.
+const continuedWins=new WeakSet()
+export function canContinueGrove(s,previous){
+  return previous?.status==='won'&&!previous.ticket&&previous.level>=1&&
+    previous.level+1===s.mushroom.level&&!continuedWins.has(previous)
+}
+export function startGroveRound(s,previous=null){
+  if(continuedWins.has(previous))return false
+  const left=mushroomLeft(s)
+  if(canContinueGrove(s,previous)){
+    continuedWins.add(previous)
+    return true
+  }
+  if(!left)return false
+  s.mushroomDay.count++
+  return true
+}
+
+export function redeemInvitation(s){
+  const progress=s.mushroom
+  if(progress.invitation||progress.tickets<invitationCost)return false
+  progress.tickets-=invitationCost
+  progress.invitation=true
+  return true
+}
+
+export function poolHint(s,board,confirmed=false){
+  if(!validBoard(board)||board.settled)return null
+  const pair=findPair(board)
+  if(!pair)return null
+  const day=currentDay(s)
+  const coins=day.freeHint?0:poolHintPrice
+  if(s.coins<coins)return {kind:'poor'}
+  if(coins&&confirmed!==true)return {kind:'confirm'}
+  day.freeHint=false
+  s.coins-=coins
+  return {kind:'hint',pair,coins}
+}
+export function penguinHint(s,board){
+  if(!canSkill(s,'penguin')||!validBoard(board)||board.settled||board.penguinUsed||
+    board.level>s.pool.cleared+1||board.level>s.pool.cleared&&s.pool.board&&board!==s.pool.board)return null
+  const pair=findPair(board)
+  if(!pair||!useSkill(s,'penguin'))return null
+  board.penguinUsed=true
+  return {kind:'hint',pair,coins:0}
+}
+
+// Save only the frontier board. Replaying a previous stage never overwrites it.
+export function clearPool(s,board){
+  if(!Number.isInteger(board?.level)||board.settled)return null
+  const spec=linkLevels[board.level-1]
+  if(!spec||board.cols!==spec.cols||board.rows!==spec.rows||
+    !Array.isArray(board.tiles)||board.tiles.length!==spec.cols*spec.rows||!isCleared(board))return null
+  const replay=board.level<=s.pool.cleared
+  if(!replay&&(board.level!==s.pool.cleared+1||s.pool.board!==board))return null
+  board.settled=true
+  const coins=pay(s,'games',gamePrize),xp=addXp(s,10)
+  if(replay)return coins||xp?{coins,xp,yarn:false}:null
+  s.pool.cleared=board.level
+  s.pool.board=null
+  s.friends[s.active].played++
+  return {coins,xp,yarn:love(s,3)}
+}
+export const clamGoal=3,holes=6
+function nextSpot(open,rng){
+  const choices=Array.from({length:holes},(_,j)=>j).filter(n=>!open.includes(n))
+  return choices[Math.min(choices.length-1,Math.floor(rng()*choices.length))]
+}
+function pitDepth(rng){return 5+Math.min(3,Math.floor(rng()*4))}
+function newSand(rounds=0,rng=Math.random){
+  return {rounds,open:[],finds:[],target:nextSpot([],rng),taps:0,needed:pitDepth(rng)}
+}
+function rollCatch(rng){
+  let slot=Math.floor(rng()*1000)
+  for(const id of ingredients){
+    slot-=shoreWeights[id]
+    if(slot<0)return id
+  }
+  return null // The remaining 194 slots are empty.
+}
+export function digClam(s,id,rng=Math.random){
+  const round=s.sand
+  if(!int(id,holes-1)||round.open.includes(id))return null
+  if(round.target!==id)return {kind:'wrong'}
+  if(++round.taps<round.needed)return {kind:'digging'}
+  const item=rollCatch(rng)
+  round.open.push(id)
+  round.finds.push(item)
+  if(item)give(s,item)
+  if(round.open.length<clamGoal){
+    round.target=nextSpot(round.open,rng)
+    round.taps=0
+    round.needed=pitDepth(rng)
+    return {kind:item?'found':'miss',item}
+  }
+  s.sand=newSand(round.rounds+1,rng)
+  give(s,'shell')
+  s.friends[s.active].played++
+  return {kind:'complete',item,shells:1,coins:pay(s,'games',gamePrize),xp:addXp(s,10),yarn:love(s,2)}
+}
+export function give(s,item,n=1){s.bag[item]=(s.bag[item]||0)+n}
+export function buy(s,item){
+  if(!Object.hasOwn(cost,item)||s.coins<cost[item])return false
+  if((toys.includes(item)||gear.includes(item))&&s.bag[item])return false
+  s.coins-=cost[item];give(s,item)
+  return true
+}
+export function adopt(s,id){
+  if(!Object.hasOwn(animals,id))return false
+  if(!s.friends[id]){
+    if(s.coins<animals[id].price)return false
+    s.coins-=animals[id].price;s.friends[id]=member(id)
+  }
+  // Calling a sixth friend swaps the current companion's place, never their progress.
+  if(!s.residents.includes(id)){
+    if(s.residents.length<homeLimit)s.residents.push(id)
+    else s.residents[s.residents.indexOf(s.active)]=id
+  }
+  s.active=id;return true
+}
+export function startCooking(s,id,now=Date.now()){
+  if(s.cooking!==null||typeof id!=='string'||!Object.hasOwn(recipes,id)||
+    !int(now,Number.MAX_SAFE_INTEGER-60000))return false
+  const list=Object.entries(recipes[id])
+  if(!list.every(([k,n])=>s.bag[k]>=n))return false
+  for(const [k,n] of list)give(s,k,-n)
+  s.cooking={id,start:now,end:now+cookSeconds[id]*1000}
+  return true
+}
+export function finishCooking(s,now=Date.now()){
+  if(!s.cooking||!Number.isSafeInteger(now)||now<s.cooking.end)return ''
+  const {id}=s.cooking
+  s.cooking=null
+  give(s,id)
+  return id
+}
+export function love(s,n=1,id=s.active){
+  const p=s.friends[id]
+  const prize=(p.affection%10)+n>=10
+  p.affection+=n
+  if(prize)give(s,'yarn')
+  return prize
+}
+export function playWithToy(s,id,item,now=Date.now()){
+  if(!s.residents.includes(id)||!toys.includes(item)||!(s.bag[item]>0)||!int(now,Number.MAX_SAFE_INTEGER-fullMoodTime))return null
+  const pet=s.friends[id]
+  pet.played++
+  const mood=restoreMood(pet,toyMood[item],now)
+  return {xp:addXp(s,toyXp[item]),mood,prize:love(s,2,id)}
+}
+export function feed(s,item,now=Date.now()){
+  if(!food.includes(item)||!(s.bag[item]>0)||(cans.includes(item)&&item!==s.active+'Can')||
+    !int(now,Number.MAX_SAFE_INTEGER-fullMoodTime))return null
+  const pet=s.friends[s.active]
+  give(s,item,-1)
+  pet.fed++
+  pet.fullness=Math.min(100,pet.fullness+foodFullness[item])
+  restoreMood(pet,foodMood,now)
+  addXp(s,10)
+  const amount=animals[s.active].fav===item||meals.includes(item)||cans.includes(item)?4:2
+  return {amount,prize:love(s,amount)}
+}
+export function garden(s,i,what,now=Date.now()){
+  if(!int(i,2)||!int(now,Number.MAX_SAFE_INTEGER-growthTime))return false
+  const p=s.plots[i]
+  if(!p&&crops.includes(what))s.plots[i]={kind:what,end:0}
+  else if(p&&!p.end&&what==='water')p.end=now+growthTime
+  else if(p?.end&&p.end<=now&&(what==='pick'||what==='harvest')){
+    if(what==='harvest'&&!useSkill(s,'fox'))return false
+    give(s,p.kind,what==='harvest'?3:2)
+    s.harvests++
+    s.plots[i]=null
+  }else return false
+  return true
+}
+export function waterAll(s,now=Date.now()){
+  if(!int(now,Number.MAX_SAFE_INTEGER-growthTime)||!s.plots.some(p=>p?.end===0)||!useSkill(s,'bunny'))return 0
+  let count=0
+  for(const [i,p] of s.plots.entries()){
+    if(p?.end===0&&garden(s,i,'water',now))count++
+  }
+  return count
+}
+export function remainingHarvest(s,id){
+  if(typeof id!=='string'||!Object.hasOwn(harvestLimits,id))return 0
+  currentDay(s)
+  return harvestLimits[id]-s.harvestToday[id]
+}
+export function gather(s,id){
+  if(!remainingHarvest(s,id))return 0
+  s.harvestToday[id]++
+  give(s,id)
+  return 1
+}
+const currentQuestions=new WeakMap()
+export function question(s){
+  const q={...nextQuestion(s.level,s.last),tried:[],hint:null,done:false}
+  currentQuestions.set(s,{q,date:today()})
+  return q
+}
+export function fishingLeft(s){
+  currentDay(s)
+  return fishingLimit-s.fishingDay.count
+}
+export function answerFishing(s,q,n){
+  const pending=currentQuestions.get(s)
+  if(!pending||pending.q!==q||pending.date!==today()||q.plot!==undefined||q.tried?.length||!fishingLeft(s))return null
+  const caught=recordAnswer(s,q,n,true)
+  if(caught===null)return null
+  s.fishingDay.count++
+  if(!caught)return {miss:true}
+  give(s,'fish')
+  return {miss:false,...mathReward(s)}
+}
+export function cropLeft(s){
+  currentDay(s)
+  return cropLimit-s.cropDay.count
+}
+export function cropQuestion(s,i){
+  const p=int(i,2)?s.plots[i]:null
+  if(!p||p.end<=Date.now()||!cropLeft(s))return null
+  return Object.assign(question(s),{plot:i,crop:p.kind,cropEnd:p.end,plant:p})
+}
+function activeCrop(s,q,now){
+  const p=int(q?.plot,2)?s.plots[q.plot]:null
+  // A harvested/replanted plot and another answer on the same plot both
+  // invalidate an outstanding question, even if the crop kind is unchanged.
+  if(!p||p!==q.plant||p.kind!==q.crop||p.end!==q.cropEnd||p.end<=now||!cropLeft(s))return null
+  return p
+}
+export function answerCrop(s,q,n){
+  const now=Date.now(),p=activeCrop(s,q,now)
+  if(!p)return null
+  const result=recordAnswer(s,q,n)
+  if(result!==true)return result
+  s.cropDay.count++
+  p.end=Math.max(now,p.end-hour)
+  return {ripe:p.end===now,end:p.end}
+}
+export function hint(s,q){
+  const pending=currentQuestions.get(s)
+  if(!q||pending?.q!==q||pending.date!==today()||q.done||q.hint!=null||
+    !Array.isArray(q.options)||!Array.isArray(q.tried)||!q.options.includes(q.answer)||
+    q.plot!==undefined&&!activeCrop(s,q,Date.now()))return null
+  const wrong=q.options.find(n=>n!==q.answer&&!q.tried.includes(n))
+  if(wrong==null||!useSkill(s,'cat'))return null
+  q.hint=wrong
+  return wrong
+}
+function currentDay(s){
+  const date=today()
+  if(s.daily.date!==date)s.daily=newDay(date)
+  if(s.xpDay.date!==date)s.xpDay={date,count:0}
+  if(s.cropDay.date!==date)s.cropDay={date,count:0}
+  if(s.fishingDay.date!==date)s.fishingDay={date,count:0}
+  if(s.mushroomDay.date!==date)s.mushroomDay={date,count:0}
+  if(s.harvestToday.date!==date)s.harvestToday=newHarvest(date)
+  if(s.blessing.date!==date)s.blessing.surprise=''
+  return s.daily
+}
+function pay(s,source,amount,day=currentDay(s)){
+  const coins=Math.min(amount,dailyCoins-day[source])
+  day[source]+=coins
+  s.coins+=coins
+  return coins
+}
+export function login(s){return pay(s,'login',dailyCoins)}
+function rollTreasure(random){
+  let slot=Math.min(99,Math.floor(random()*100))
+  for(const [id,weight] of Object.entries(treasureWeights)){
+    slot-=weight
+    if(slot<0)return id
+  }
+}
+// Prayer and treasure sales are separate from the three daily coin allowances.
+export function pray(s,random=Math.random){
+  const day=currentDay(s)
+  if(s.blessing.date===day.date)return null
+  const coins=random()<.5?prayerPrize:0
+  const butterfly=random()<.1
+  const food=coins?'':ingredients[Math.min(ingredients.length-1,Math.floor(random()*ingredients.length))]
+  const surprise=butterfly?rollTreasure(random):''
+  s.coins+=coins
+  if(food)give(s,food)
+  s.blessing={date:day.date,surprise}
+  return {coins,food,surprise}
+}
+export function catchButterfly(s){
+  currentDay(s)
+  const id=s.blessing.surprise
+  if(!id)return ''
+  s.blessing.surprise=''
+  give(s,id)
+  return id
+}
+export function sellTreasure(s,id){
+  if(typeof id!=='string'||!Object.hasOwn(treasureValues,id)||!(s.bag[id]>0))return 0
+  give(s,id,-1)
+  const coins=treasureValues[id]
+  s.coins+=coins
+  return coins
+}
+export function dailyStatus(s){
+  const {count:used,login,math,games,freeHint}=currentDay(s),limit=s.limit
+  const left=Math.max(0,Math.min(limit-used,dailyCoins-math))
+  return {used,limit,left,maximum:dailyCoins,login,math,games,total:login+math+games,freeHint}
+}
+function recordAnswer(s,q,n,singleTry=false){
+  if(!q||q.done||n===q.hint||!Array.isArray(q.options)||!q.options.includes(n)||
+    !Array.isArray(q.tried)||q.tried.includes(n))return null
+  const miss=n!==q.answer
+  if(miss){
+    q.tried.push(n)
+    if(!singleTry)return false
+  }
+  q.done=true;s.total++
+  const ok=!q.tried.length
+  if(ok)s.first++
+  s.last={a:q.a,b:q.b,op:q.op}
+  const record={...s.last,answer:q.answer,ok}
+  if(miss)record.miss=true
+  else addXp(s,5)
+  s.recent=[record,...s.recent].slice(0,10)
+  return !miss
+}
+export function answer(s,q,n){
+  if(q?.plot!==undefined)return null
+  const result=recordAnswer(s,q,n)
+  if(result!==true)return result
+  return mathReward(s)
+}
+function mathReward(s){
+  const {used,limit,left,math}=dailyStatus(s)
+  if(!left)return {coins:0,bonus:false,rewarded:false}
+  // Spread fractional shares across the quiz. After a limit change only the
+  // unspent coins are divided among the remaining rewarded questions.
+  const share=n=>Math.floor(dailyCoins*n/limit)
+  const amount=math===share(used)?share(used+1)-math:Math.round((dailyCoins-math)/left)
+  const coins=pay(s,'math',amount,s.daily)
+  s.daily.count++
+  const bonus=s.daily.count%bonusEvery===0
+  if(bonus)give(s,'yarn')
+  return {coins,bonus,rewarded:true}
+}
+function dateString(date){
+  return [date.getFullYear(),date.getMonth()+1,date.getDate()].join('-')
+}
+export function today(){return dateString(new Date(Date.now()))}
+

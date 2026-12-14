@@ -1,0 +1,33 @@
+#toybox{position:absolute;z-index:7;inset:0;display:grid;place-items:center;background:#18344169;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#toybox:empty{display:none}
+#toybox .toy-box{width:min(550px,96vw);padding:clamp(12px,3vmin,25px);text-align:center;align-items:center}
+.toy-box header{width:100%}
+.toy-box h2{font-size:clamp(18px,3.5vmin,27px);letter-spacing:0}
+.toy-box .tools{flex-shrink:0;margin-left:auto}
+.toy-mood,.toy-cards,.toy-empty,.toy-cards .card>span,.toy-title,.bedtime{display:flex;align-items:center;justify-content:center;gap:8px}
+.toy-mood{border-radius:24px;background:#ffeabe;font-size:clamp(15px,2.5vmin,19px);padding:5px 16px}
+.toy-mood progress{width:clamp(70px,24vw,155px);accent-color:#22b99b;height:18px}
+.toy-cards{margin-top:16px;width:100%;gap:clamp(5px,2vw,14px)}
+.toy-cards .card{flex:1;max-width:165px;gap:6px;padding-block:13px;background:linear-gradient(#fffdf3,#fff2d9)}
+.toy-cards .card>span:not(.art){font-size:clamp(13px,2.25vmin,18px);gap:3px;color:#147e69;letter-spacing:0}
+.toy-cards .card>span:last-child{color:#b35a1c}
+.toy-cards .art{width:clamp(53px,12vmin,99px)}
+.toy-empty{margin:20px auto 15px;font-size:21px}
+.toy-empty .icon{width:2em;height:2em}
+#game[data-mode=playing] #action,#game[data-mode=playing] #dialog{display:none}
+#game[data-mode=playing] #toybox{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:inset 0 0 0 8px #fffada9e,inset 0 -30px 67px #74361030}
+.toy-title{position:absolute;top:5%;color:#793c21;background:#fffbde;box-shadow:0 4px #d58038;border:3px solid #fff;border-radius:36px;padding:6px 22px;font-size:clamp(17px,3vmin,24px);animation:pop .25s both}
+.bedtime{position:absolute;inset:0;z-index:12;background:radial-gradient(ellipse at center,#426495,#171f51);color:#fff1b1;font-size:clamp(23px,5vmin,44px);flex-direction:column;animation:goodnight 1750ms ease both}
+.bedtime .icon{width:3em;height:3em}
+@keyframes goodnight{0%,100%{opacity:0}28%,62%{opacity:1}}
+@media (max-height:440px){#toybox .toy-box{max-height:97dvh;padding-block:6px 10px}.toy-box header{margin-bottom:1px}.toy-cards{margin-top:6px}.toy-cards .card{padding:3px;gap:0}.toy-mood{padding:2px 10px}}
+@media (max-width:460px){.toy-box .circle{width:36px;height:36px}.toy-box .tools{gap:5px}.toy-cards .card{padding-inline:0}.toy-cards .card>span:not(.art) .icon{width:1.15em;height:1.15em}}
+#sparkles .pat-hand{position:absolute;display:block;width:clamp(42px,7vmin,72px);animation:pat-head .87s ease-in-out both;filter:drop-shadow(0px 3px 2px #863d2533)}
+@keyframes pat-head{
+  0%,100%{opacity:0;transform:translate(-20%,-148%) rotate(14deg)}
+  23%,73%{opacity:1;transform:translate(-49%,-80%) rotate(-14deg)}
+  48%{opacity:1;transform:translate(-15%,-100%) rotate(7deg)}
+}
+.toy-mood progress::-webkit-progress-bar{background:#efd393;border-radius:16px}
+.toy-mood progress::-webkit-progress-value{background:#25bc9d;border-radius:16px}
+.toy-mood progress{border:0;appearance:none;border-radius:16px;height:11px}

@@ -1,0 +1,28 @@
+{
+  "name": "爪爪岛",
+  "short_name": "爪爪岛",
+  "lang": "zh-Hans",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#adf3d1",
+  "theme_color": "#64dacc",
+  "icons": [
+    {
+      "src": "./paw-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./paw-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "./paw-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

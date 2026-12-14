@@ -1,0 +1,165 @@
+.avatar-editor{
+  --edge:clamp(12px,2.7vmin,24px);
+  --gap:clamp(10px,1.85vmin,16px);
+  --ae-field:clamp(46px,6.4vmin,56px);
+  --ae-border:#efcf8c;
+  --ae-sea:#0d9a87;
+  max-width:none;
+  width:min(868px,calc(100vw - 34px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height:calc(100vh - 34px);
+  max-height:calc(100dvh - 34px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overscroll-behavior:contain;
+  overflow:auto;
+  scrollbar-width:thin;
+  font:800 clamp(16px,2.4vmin,20px)/1.2 var(--round);
+  color:var(--brown);
+  margin:auto;
+  padding:0;
+  border:5px solid #fffef5;
+  border-radius:38px;
+  background:radial-gradient(ellipse at 50% 0,#fffff3,#fff6d5);
+  box-shadow:0 7px #e6b96e,0 10px #99663999,0 20px 42px #233b365e,inset 0 0 0 2px #fbe9c3;
+}
+.avatar-editor[open]{animation:pop .22s ease-out}
+.avatar-editor::backdrop{background:#17393680;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.ae-form{
+  display:grid;
+  grid-template:"head head" auto "stage choices" 1fr "nick save" auto/minmax(0,.83fr) minmax(0,1.17fr);
+  gap:var(--gap) var(--edge);
+  padding:calc(var(--edge) * .75) var(--edge) var(--edge);
+}
+.ae-heading{grid-area:head;display:flex;align-items:center;gap:10px}
+.ae-heading h2{
+  display:flex;align-items:center;gap:10px;
+  color:#654124;letter-spacing:.05em;font-size:clamp(21px,3.6vmin,30px);
+  margin:0;outline:none;
+}
+.ae-heading h2 .icon{
+  width:1.43em;height:1.43em;transform:rotate(-12deg);padding:.19em;
+  border-radius:44%;background:#ffdb64;box-shadow:0 3px #e69838,inset 0 3px #fff29d;
+}
+.ae-close{margin-left:auto;width:44px;height:44px;border-radius:50%;background:#ff976c;box-shadow:0 3px #c96545,inset 0 3px #ffc99f}
+.ae-close .icon{width:58%;height:58%;filter:brightness(0) invert(1)}
+.ae-stage{
+  grid-area:stage;position:relative;
+  overflow:hidden;isolation:isolate;border-radius:28px;
+  border:3px solid #fff;box-shadow:0 3px #c8d99a,inset 0 2px 8px #3ba8bd3b;
+  background:
+    radial-gradient(circle at 84% 16%,#fffad1 0 4%,#fffcd055 4.4% 7%,transparent 7.5%),
+    linear-gradient(170deg,#68d8dc,#b1f4e2 54%,#f3fbb1);
+}
+.ae-stage::before,.ae-stage::after{
+  content:'';position:absolute;inset:auto -20% -33%;height:58%;border-radius:50%;
+  background:#99e297;transform:rotate(-11deg);box-shadow:0 -7px #e9ffb650;
+}
+.ae-stage::after{bottom:-40%;transform:rotate(10deg);background:#bcf18b}
+.ae-cloud,.ae-cloud::before,.ae-cloud::after{position:absolute;border-radius:999px;background:#fffef0}
+.ae-cloud{left:5%;top:22%;width:23%;aspect-ratio:4;opacity:.77}
+.ae-cloud::before,.ae-cloud::after{content:'';bottom:0;width:48%;aspect-ratio:1;left:13%}
+.ae-cloud::after{width:30%;left:54%}
+.ae-cloud:nth-child(2){left:76%;top:38%;width:17%;opacity:.56}
+.ae-stage canvas,.ae-flat>div:last-of-type{
+  position:absolute;inset:0;z-index:1;display:block;
+  width:100%;height:100%;cursor:grab;touch-action:none;
+}
+.ae-stage canvas:active{cursor:grabbing}
+.ae-flat>div:last-of-type .icon{width:90%;height:90%;margin:4%}
+.ae-stage button{
+  position:absolute;bottom:5%;z-index:2;width:44px;height:44px;
+  background:#fffef1e8;box-shadow:0 3px #409d8559;border-radius:50%;
+}
+.ae-flat button{display:none}
+.ae-left{left:4%}.ae-right{right:4%}
+.ae-stage button svg{width:78%}
+.ae-right svg{transform:scaleX(-1)}
+.ae-nick{
+  grid-area:nick;display:grid;align-items:center;
+  grid-template-columns:auto minmax(0,1fr);gap:5px 10px;
+}
+.ae-nick input{
+  min-width:0;width:100%;margin:0;font-size:1em;
+  height:var(--ae-field);padding:0 8px;
+  border:2px solid var(--ae-border);border-radius:16px;box-shadow:inset 0 2px #f5e7ca;
+}
+.ae-nick p{margin:0;font-size:max(12px,.78em);font-weight:700;text-align:center;grid-column:1/-1;color:#856339}
+.ae-nick input[aria-invalid=true]{border-color:#d44c29}
+.ae-nick input[aria-invalid=true]+p{color:#b33818}
+.ae-choices{grid-area:choices;display:grid;gap:var(--gap);align-content:center}
+.ae-row{display:grid;align-items:center;grid-template-columns:2.6em repeat(3,minmax(0,1fr));gap:clamp(6px,1.15vw,12px)}
+.ae-row b{letter-spacing:.06em;text-align:center}
+.ae-gender{grid-template-columns:2.6em repeat(2,minmax(0,1fr))}
+.ae-row button{
+  min-width:0;height:var(--ae-field);position:relative;
+  gap:4px;border-radius:17px;
+  background:linear-gradient(#fff,#fffdf3);border:2px solid var(--ae-border);
+  box-shadow:0 3px #eac287,inset 0 -2px #fff4cd;
+}
+.ae-row button[aria-pressed=true]{
+  color:#066c61;border-color:var(--ae-sea);
+  background:linear-gradient(#edfff8,#cbf5df);
+  box-shadow:0 3px #118477,inset 0 0 0 2px #fff;
+}
+.ae-row button[aria-pressed=true]::after{
+  content:'';position:absolute;top:-6px;right:-5px;
+  height:21px;width:21px;border-radius:50%;
+  background:var(--ae-sea) center/72% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m4 12 5 5L20 6' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E");
+  box-shadow:0 0 0 2px #fffced;
+}
+.ae-gender button{height:calc(var(--ae-field) + 6px)}
+.ae-gender button .icon{height:93%;width:auto;aspect-ratio:1}
+.ae-swatch{
+  width:76%;height:63%;border-radius:100px;background:var(--ae-tone);
+  box-shadow:inset 0 3px #ffffff45,inset 0 -4px #50160021,inset 0 0 0 1px #a9582126;
+}
+.ae-picture{display:block}
+.ae-eyes button,.ae-outfit button{font-size:max(14px,.76em);white-space:nowrap}
+.ae-eyes button svg{width:36%;max-height:80%}
+.ae-outfit button{flex-direction:column;height:calc(var(--ae-field) + 24px);gap:2px}
+.ae-outfit button svg{height:58%;max-width:90%;filter:drop-shadow(0 2px 0 #945f2830)}
+.ae-save{
+  align-self:center;grid-area:save;min-height:calc(var(--ae-field) + 4px);
+  border:3px solid #ffed90;border-radius:99px;
+  background:linear-gradient(#ffe976,#ffbf34);font-size:1.18em;
+  box-shadow:0 5px #da8922,inset 0 2px #fffbb7;text-shadow:0 1px #fff3b5;
+}
+.ae-save .icon{filter:drop-shadow(0 2px #ba711c55)}
+@media(max-width:785px),(max-height:565px){
+  .avatar-editor{font-size:16px;--edge:14px;--ae-field:44px;--gap:10px;border-radius:26px}
+  .ae-eyes button span{display:none}
+  .ae-eyes button svg{width:auto;height:76%}
+  .ae-row button[aria-pressed=true]::after{width:17px;height:17px;right:-4px;top:-4px}
+}
+@media(min-width:641px) and (max-height:530px),(orientation:landscape) and (max-height:450px){
+  .avatar-editor{--gap:8px;--edge:12px;border-width:3px;width:calc(100vw - 20px - env(safe-area-inset-left) - env(safe-area-inset-right));max-width:820px;max-height:calc(100dvh - 20px)}
+  .ae-form{grid-template:"head choices" auto "stage choices" minmax(130px,1fr) "nick save" auto/minmax(0,.87fr) minmax(0,1.13fr);padding-top:8px}
+  .ae-heading h2{font-size:20px}
+  .ae-heading h2 .icon{height:28px;width:28px}
+  .ae-row{gap:7px;grid-template-columns:2.1em repeat(3,minmax(0,1fr))}
+  .ae-gender{grid-template-columns:2.1em repeat(2,minmax(0,1fr))}
+  .ae-gender button,.ae-outfit button{height:44px}
+  .ae-outfit button span{display:none}
+  .ae-outfit button svg{height:86%}
+  .ae-close{height:36px;width:36px}
+  .ae-nick p{font-size:12px}
+  .ae-stage button{bottom:8%}
+}
+@media(max-width:640px) and (min-height:451px),(orientation:portrait) and (max-width:640px){
+  .avatar-editor{width:calc(100vw - 18px);max-width:475px;max-height:calc(100dvh - 22px - env(safe-area-inset-top) - env(safe-area-inset-bottom));border-width:3px;--edge:12px}
+  .ae-form{grid-template:"head" auto "stage" clamp(148px,28dvh,270px) "nick" auto "choices" auto "save" auto/minmax(0,1fr);padding-bottom:16px}
+  .ae-stage{border-radius:19px}
+  .ae-heading h2{font-size:20px}
+  .ae-nick{grid-template-columns:auto minmax(0,1fr) 6.6rem;gap:7px}
+  .ae-nick p{grid-column:auto;text-align:left;font-size:13px}
+  .ae-row{gap:8px;grid-template-columns:2.1em repeat(3,minmax(0,1fr))}
+  .ae-gender{grid-template-columns:2.1em repeat(2,minmax(0,1fr))}
+  .ae-save{margin-top:3px}
+}
+@media(max-width:360px),(max-height:675px) and (max-width:640px){
+  .avatar-editor{--edge:9px;--gap:8px}
+  .ae-outfit button,.ae-gender button{height:44px}
+  .ae-outfit button span{display:none}
+  .ae-outfit button svg{height:86%}
+}
+@media(prefers-reduced-motion:reduce){
+  .avatar-editor[open]{animation:none}
+}

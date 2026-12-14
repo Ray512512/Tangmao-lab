@@ -1,0 +1,272 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {hasMusicScene,scoreStep} from '../src/musicScore.js'
+
+const rooms=[
+  ['island',8,98,['marimba','ukulele','bird']],
+  ['home',6,68,['felt','harp','box','velvet']],
+  ['store',8,114,['pizz','robot','wood']],
+  ['library',8,67,['piano','harp','box']]
+]
+for(const [id,size,bpm,voices] of rooms){
+  test(id+' score stays in time with finite pitches, rests and varied repeats',()=>{
+    assert(hasMusicScene(id))
+    const instruments=new Set(),passes=[]
+    for(let pass=0;pass<4;pass++){
+      const events=[]
+      let t=0
+      for(let j=0;j<size*32;j++){
+        const dt=scoreStep(id,j+pass*size*32,(kind,key,len,volume,delay)=>{
+          assert(Number.isInteger(key)&&key>=36&&key<=90)
+          assert(len>.06&&len<5)
+          assert(volume>0&&volume<.12)
+          assert(delay>=0&&delay<1.1)
+          instruments.add(kind)
+          events.push([t+delay,kind,key,len])
+        })
+        assert(dt>.21&&dt<.47)
+        t+=dt
+      }
+      assert(Math.abs(t-32*size*30/bpm)<1e-6)
+      assert(events.length>120&&events.length<510)
+      passes.push(events)
+    }
+    for(const kind of voices)assert(instruments.has(kind))
+    assert.notDeepEqual(passes[0],passes[1])
+  })
+}
+
+// Record Web Audio routing and automation without opening a speaker.
+function audioHarness(t){
+  const instances=[],intervals=new Map(),timeouts=new Map()
+  let listener,handle=0
+  const doc={hidden:false,addEventListener(event,fn){if(event==='visibilitychange')listener=fn}}
+  const env=(key,value)=>{
+    const old=Object.getOwnPropertyDescriptor(globalThis,key)
+    Object.defineProperty(globalThis,key,{value,configurable:true})
+    t.after(()=>old?Object.defineProperty(globalThis,key,old):delete globalThis[key])
+  }
+  function param(){
+    const targets=[]
+    return {
+      targets,value:1,
+      setValueAtTime(value,time){assert(Number.isFinite(value+time));this.value=value},
+      setTargetAtTime(value,time,fade){targets.push({value,time,fade})},
+      cancelScheduledValues(){},
+      linearRampToValueAtTime(value,time){assert(Number.isFinite(value+time))},
+      exponentialRampToValueAtTime(value,time){assert(value>0&&Number.isFinite(value+time))}
+    }
+  }
+  const node=()=>({
+    connect(dest){this.dest=dest},
+    disconnect(){this.dest=null},
+    start(at){this.at=at},
+    stop(at){this.until=at}
+  })
+  class Audio{
+    constructor(){
+      this.destination={}
+      this.state='running'
+      this.currentTime=0
+      this.gains=[]
+      this.osc=[]
+      instances.push(this)
+    }
+    createGain(){
+      const g={...node(),gain:param()}
+      this.gains.push(g)
+      return g
+    }
+    createOscillator(){
+      const o={...node(),frequency:param()}
+      this.osc.push(o)
+      return o
+    }
+  }
+  env('AudioContext',Audio)
+  env('document',doc)
+  const synth=Object.assign(new EventTarget(),{
+    voices:[{lang:'zh-CN',localService:true}],calls:[],cancelled:0,
+    getVoices(){return this.voices},
+    speak(u){this.calls.push(u)},
+    cancel(){this.cancelled++}
+  })
+  env('speechSynthesis',synth)
+  env('SpeechSynthesisUtterance',class{constructor(text){this.text=text}})
+  t.mock.method(globalThis,'setInterval',cb=>{intervals.set(++handle,cb);return handle})
+  t.mock.method(globalThis,'clearInterval',id=>intervals.delete(id))
+  t.mock.method(globalThis,'setTimeout',cb=>{timeouts.set(++handle,cb);return handle})
+  t.mock.method(globalThis,'clearTimeout',id=>timeouts.delete(id))
+  return {
+    instances,intervals,synth,
+    hide(flag){doc.hidden=flag;listener()},
+    tick(){for(const fn of intervals.values())fn()},
+    finish(){for(const [id,fn] of [...timeouts])if(timeouts.delete(id))fn()}
+  }
+}
+
+test('only local Chinese voices read complete prompts and old callbacks cannot interrupt a new one',async t=>{
+  const env=audioHarness(t)
+  const {synth}=env
+  const preferred={lang:'zh-CN',localService:true}
+  synth.voices=[
+    {lang:'zh-CN',localService:false},{lang:'zh-CN'},
+    {lang:'en-US',localService:true},{lang:'zh-TW',localService:true},preferred
+  ]
+  const {configureAudio,say}=await import('../src/sound.js?local')
+  configureAudio({music:true})
+  const prompt='一百减去七十六，等于几？'
+  await say(prompt)
+  const [first]=synth.calls
+  assert.equal(first.text,prompt)
+  assert.equal(first.voice,preferred)
+  assert.equal(first.lang,'zh-CN')
+  await say(['算对啦！','再来一次吧！'])
+  assert.equal(synth.cancelled,1)
+  assert.equal(synth.calls[1].text,'算对啦！ 再来一次吧！')
+  const [,music]=env.instances[0].gains
+  first.onerror()
+  assert.equal(music.gain.targets.at(-1).value,.18)
+  synth.calls[1].onend()
+  assert.equal(music.gain.targets.at(-1).value,.52)
+  env.finish()
+  assert.equal(synth.cancelled,1)
+})
+
+test('missing local voices leave effects available without a network request or default voice',async t=>{
+  const env=audioHarness(t)
+  const {synth}=env
+  synth.voices=[{lang:'zh-CN',localService:false},{lang:'zh-CN'},{lang:'fr',localService:true}]
+  const fetch=t.mock.method(globalThis,'fetch',async ()=>{})
+  const {unlockAudio,play,say}=await import('../src/sound.js?no-reader')
+  unlockAudio()
+  const [ctx]=env.instances
+  await say('要开始答题吗？')
+  env.finish()
+  synth.voices.push({lang:'zh',localService:true})
+  synth.dispatchEvent(new Event('voiceschanged'))
+  delete globalThis.speechSynthesis
+  await say('要去钓数字小鱼吗？')
+  play('tap')
+  const count=ctx.osc.length
+  assert.ok(count>0)
+  await say('海之歌')
+  assert.ok(ctx.osc.length>count)
+  assert.equal(synth.calls.length,0)
+  assert.equal(fetch.mock.callCount(),0)
+})
+
+test('late voice discovery respects hush, mute, hidden tabs and the latest prompt',async t=>{
+  const env=audioHarness(t)
+  const {synth}=env
+  const {configureAudio,say,hush}=await import('../src/sound.js?late')
+  for(const cancel of [hush,()=>env.hide(true),()=>configureAudio({sound:false})]){
+    synth.voices=[]
+    await say('开始吧！')
+    cancel()
+    env.hide(false)
+    configureAudio({sound:true})
+    synth.voices=[{lang:'zh-TW',localService:true}]
+    synth.dispatchEvent(new Event('voiceschanged'))
+    assert.equal(synth.calls.length,0)
+  }
+  synth.voices=[]
+  await say('开始吧！')
+  await say('准备好了吗？')
+  synth.voices=[{lang:'cmn-Hans-CN',localService:true}]
+  synth.dispatchEvent(new Event('voiceschanged'))
+  synth.dispatchEvent(new Event('voiceschanged'))
+  assert.deepEqual(synth.calls.map(u=>u.text),['准备好了吗？'])
+  env.hide(true)
+  assert.equal(synth.cancelled,1)
+})
+
+test('speech errors and stalled engines restore normal music volume',async t=>{
+  const env=audioHarness(t)
+  const {synth}=env
+  const {configureAudio,say}=await import('../src/sound.js?restore')
+  configureAudio({music:true})
+  await say('出发吧！')
+  const [,music]=env.instances[0].gains
+  synth.calls[0].onerror()
+  assert.equal(music.gain.targets.at(-1).value,.52)
+  await say('再试一次吧！')
+  env.finish()
+  assert.equal(synth.cancelled,1)
+  assert.equal(music.gain.targets.at(-1).value,.52)
+  synth.speak=()=>{throw Error('unavailable')}
+  await say('又见面啦！')
+  assert.equal(music.gain.targets.at(-1).value,.52)
+})
+
+test('intro, crossfades, ducking, mute, visibility and scene reuse share one audio clock',async t=>{
+  const env=audioHarness(t)
+  const {configureAudio,unlockAudio,setMusicScene,say,hush,play}=await import('../src/sound.js')
+  configureAudio({music:true})
+  assert.equal(env.instances.length,0)
+  unlockAudio()
+  const [ctx]=env.instances
+  assert.equal(env.intervals.size,1)
+  const [effects,music]=ctx.gains
+  // The opening E5 pluck still sounds before the first scene change.
+  assert(Math.abs(ctx.osc[0].frequency.value-659.255)<.01)
+  const intro=ctx.osc[0].dest.dest
+  assert.equal(intro.dest,music)
+  ctx.currentTime=.57
+  setMusicScene('island')
+  const island=ctx.osc.at(-1).dest.dest
+  assert.notEqual(island,intro)
+  assert.equal(island.dest,music)
+  assert.equal(intro.gain.targets.at(-1).value,0)
+  assert.equal(island.gain.targets.at(-1).value,1)
+  const count=ctx.osc.length
+  setMusicScene('island')
+  setMusicScene('constructor')
+  assert.equal(ctx.osc.length,count)
+  assert.equal(env.intervals.size,1)
+  env.finish()
+  assert.equal(intro.dest,null)
+  play('tap')
+  assert.equal(ctx.osc.at(-1).dest.dest,effects)
+  await say('答对啦！得到3个金币。')
+  assert.equal(env.synth.calls.length,1)
+  assert.equal(env.synth.calls[0].text,'答对啦！得到3个金币。')
+  assert.equal(music.gain.targets.at(-1).value,.18)
+  setMusicScene('home')
+  assert.equal(music.gain.targets.at(-1).value,.18)
+  assert.equal(env.synth.cancelled,0)
+  hush()
+  assert.equal(env.synth.cancelled,1)
+  assert.equal(music.gain.targets.at(-1).value,.52)
+  configureAudio({music:false})
+  assert.equal(env.intervals.size,0)
+  const idle=ctx.osc.length
+  setMusicScene('store')
+  env.tick()
+  assert.equal(ctx.osc.length,idle)
+  play('tap')
+  assert.equal(ctx.osc.length,idle) // tap debounce at the same timestamp
+  ctx.currentTime+=.63
+  play('tap')
+  assert.equal(ctx.osc.length,idle+1)
+  configureAudio({music:true})
+  assert.equal(env.intervals.size,1)
+  env.hide(true)
+  assert.equal(env.intervals.size,0)
+  const hiddenCount=ctx.osc.length
+  setMusicScene('library')
+  play('open')
+  assert.equal(ctx.osc.length,hiddenCount)
+  env.hide(false)
+  assert.equal(env.intervals.size,1)
+  const library=ctx.osc.at(-1).dest.dest
+  for(let i=0;i<120;i++){ctx.currentTime+=.16;env.tick()}
+  assert.equal(ctx.osc.at(-1).dest.dest,library)
+  assert(ctx.osc.every(o=>Number.isFinite(o.until)&&o.until>o.at))
+  configureAudio({sound:false})
+  assert.equal(env.intervals.size,0)
+  assert.equal(music.gain.targets.at(-1).value,0)
+  assert.equal(effects.gain.targets.at(-1).value,0)
+  assert.equal(env.instances.length,1)
+  env.finish()
+})
